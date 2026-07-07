@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facility Master Bedboard Pro</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+        header { border-bottom: 2px solid #ddd; padding-bottom: 15px; margin-bottom: 20px; }
+        h1 { margin: 0; font-size: 24px; color: #111; }
+        .main-layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+        .sidebar { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border: 1px solid #ddd; height: fit-content; position: sticky; top: 20px; }
+        .facility-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        @media (max-width: 1400px) { .facility-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 900px) { .main-layout { grid-template-columns: 1fr; } .facility-grid { grid-template-columns: 1fr; } }
+        
+        /* Apartment Customization Styles */
+        .apartment { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); overflow: hidden; border: 1px solid #ccc; }
+        .apt-header { background: #1a1a1a; color: white; padding: 10px 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .apt-rename-input { background: rgba(255,255,255,0.2); color: white; border: 1px dashed rgba(255,255,255,0.4); border-radius: 4px; padding: 2px 6px; font-size: 14px; font-weight: bold; width: 60%; }
+        .apt-rename-input:focus { background: white; color: #111; outline: none; border-color: #4f46e5; }
+        .apt-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 15px; background: #f8f9fa; }
+        .bedroom { background: white; border: 1px solid #e0e0e0; padding: 10px; border-radius: 6px; }
+        .room-title { font-size: 11px; font-weight: bold; color: #666; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-bottom: 10px; text-transform: uppercase; }
+        
+        /* Bed Slot Highlight Mechanics */
+        .bed-slot { padding: 8px; margin-bottom: 8px; border-radius: 6px; border: 1px dashed #ccc; min-height: 60px; display: flex; align-items: center; justify-content: space-between; position: relative; }
+        
+        /* CRITICAL HIGHLIGHTS requested */
+        .bed-slot.empty-highlight { border: 2px dashed #059669; background: #f0fdf4; } /* Bold Green border/tint for vacant beds */
+        .bed-slot.occupied { border: 1px solid #cbd5e1; background: #f1f5f9; border-style: solid; }
+        .bed-slot.pending-highlight { border: 2px solid #d97706; background: #fffbeb; } /* Distinct Orange border/tint for Pending Intakes */
+        .bed-slot.double-booked { border-style: solid; border-color: #93c5fd; background: #eff6ff; }
+        .bed-slot.target { border-color: #2563eb; background: #dbeafe; border-style: dashed; cursor: pointer; animation: pulse 1.5s infinite; }
+        
+        /* Card Internals */
+        .resident-card { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+        .res-name { font-weight: bold; font-size: 13px; color: #111; word-break: break-word; }
+        .date-badge { font-size: 10px; background: rgba(0,0,0,0.06); padding: 2px 4px; border-radius: 3px; display: inline-block; margin-top: 2px; font-weight: 500; }
+        .pending-out-tag { font-size: 10px; color: #dc2626; background: #fef2f2; border: 1px solid #fca5a5; padding: 1px 4px; border-radius: 3px; font-weight: bold; display: inline-block; margin-top: 2px; }
+        
+        /* Control Utilities */
+        .btn { background: #2563eb; color: white; border: none; padding: 5px 8px; font-size: 11px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn:hover { background: #1d4ed8; }
+        .btn-move { background: #4f46e5; }
+        .btn-disc { background: #dc2626; margin-left: 3px; }
+        .pool-item { padding: 10px; background: #f3f4f6; border: 1px solid #e5e7eb; margin-bottom: 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .alert-banner { background: #e0f2fe; border: 1px solid #bae6fd; color: #0369a1; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 12px; font-weight: bold; }
+        .cancel-lnk { color: #0369a1; text-decoration: underline; background: none; border: none; cursor: pointer; padding: 0; font-weight: bold; margin-top: 4px; display: block; }
+        .input-box { width: 100%; padding: 6px; box-sizing: border-box; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; }
+        .pool-container { max-height: 250px; overflow-y: auto; border: 1px solid #eee; padding: 5px; border-radius: 4px; }
+        @keyframes pulse { 0% { opacity: 0.7; } 50% { opacity: 1; } 100% { opacity: 0.7; } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <div>
+                <h1>Facility Master Bedboard Pro</h1>
+                <div style="font-size: 12px; color: #666; margin-top: 4px;">Double-click an apartment title at any time to rename it. Empty spaces highlighted in green. Pending intakes in amber.</div>
+            </div>
+            <div style="font-size: 14px; font-weight: bold; background: #e2e8f0; padding: 8px 12px; border-radius: 6px;">
+                Active / Occupied Beds: <span id="total-count">0</span> / 48
+            </div>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <div class="sidebar">
+            <div id="move-alert" class="alert-banner" style="display: none;">
+                💡 Relocation Window Active. Click an empty blue slot to place the resident.
+                <button onclick="cancelMove()" class="cancel-lnk">Cancel Allocation</button>
+            </div>
+
+            <h3 style="margin-top: 0; margin-bottom: 10px; font-size: 15px;">Add Client to Pool</h3>
+            <label style="font-size: 11px; font-weight: bold;">Client Name:</label>
+            <input type="text" id="client-name" class="input-box" placeholder="John Doe">
+            
+            <label style="font-size: 11px; font-weight: bold;">Status Classification:</label>
+            <select id="client-status" class="input-box" onchange="toggleDateInput()">
+                <option value="Current">Current Active Resident</option>
+                <option value="Pending">Pending Intake (Future Arrival)</option>
+            </select>
+
+            <div id="date-input-container" style="display: none;">
+                <label style="font-size: 11px; font-weight: bold; color: #d97706;">Expected Move-In Date:</label>
+                <input type="date" id="arrival-date" class="input-box">
+            </div>
+
+            <button class="btn" style="width: 100%; background: #059669; font-size: 12px; padding: 8px;" onclick="addSingleClient()">Add to Intake List</button>
+
+            <h3 style="border-top: 1px solid #eee; padding-top: 12px; margin-bottom: 5px; font-size: 14px; color: #666;">Bulk Quick-Paste</h3>
+            <p style="font-size: 10px; color: #999; margin: 0 0 8px 0;">Paste names only (one per line) to batch-add current clients:</p>
+            <textarea id="bulk-names" class="input-box" rows="3" placeholder="Jane Smith&#10;Bob Johnson"></textarea>
+            <button class="btn" style="width: 100%; margin-bottom: 15px; background: #4b5563;" onclick="importBulkClients()">Batch Add</button>
+
+            <h3 style="border-top: 1px solid #eee; padding-top: 12px; margin-bottom: 10px; font-size: 15px;">Intake Pool Waiting List</h3>
+            <div class="pool-container" id="unassigned-list"></div>
+        </div>
+
+        <div class="facility-grid" id="facility-matrix"></div>
+    </div>
+
+    <script>
+        // Store Apartment Custom Names dynamically
+        let apartmentNames = {
+            1: "Apartment 1", 2: "Apartment 2", 3: "Apartment 3", 4: "Apartment 4",
+            5: "Apartment 5", 6: "Apartment 6", 7: "Apartment 7", 8: "Apartment 8",
+            9: "Apartment 9", 10: "Apartment 10", 11: "Apartment 11", 12: "Apartment 12"
+        };
+
+        // Resident Records Database Array Store
+        let residents = [
+            { id: 1, name: 'Marcus Vance', apt: 1, room: 'A', bed: 1, occupiesBothBeds: false, isPending: false, moveInDate: '', moveOutDate: '07/15' },
+            { id: 2, name: 'David Kim', apt: 1, room: 'A', bed: 2, occupiesBothBeds: false, isPending: false, moveInDate: '', moveOutDate: '' },
+            { id: 3, name: 'Tyler Brooks', apt: 2, room: 'B', bed: null, occupiesBothBeds: true, isPending: false, moveInDate: '', moveOutDate: '' },
+            { id: 4, name: 'Future Resident Alex', apt: 3, room: 'A', bed: 1, occupiesBothBeds: false, isPending: true, moveInDate: '07/12', moveOutDate: '' },
+            { id: 5, name: 'Pending Client Jordan', apt: null, room: null, bed: null, occupiesBothBeds: false, isPending: true, moveInDate: '07/20', moveOutDate: '' }
+        ];
+
+        let activeMovingResident = null;
+
+        function toggleDateInput() {
+            const status = document.getElementById('client-status').value;
+            document.getElementById('date-input-container').style.display = (status === 'Pending') ? 'block' : 'none';
+        }
+
+        function addSingleClient() {
+            const nameInput = document.getElementById('client-name');
+            const statusSelect = document.getElementById('client-status');
+            const dateInput = document.getElementById('arrival-date');
+
+            if (!nameInput.value.trim()) return;
+
+            let formattedDate = "";
+            if (statusSelect.value === 'Pending' && dateInput.value) {
+                // simple format conversion from yyyy-mm-dd to mm/dd
+                const parts = dateInput.value.split('-');
+                if (parts.length === 3) formattedDate = parts[1] + '/' + parts[2];
+            }
+
+            residents.push({
+                id: Date.now() + Math.random(),
+                name: nameInput.value.trim(),
+                apt: null, room: null, bed: null,
+                occupiesBothBeds: false,
+                isPending: (statusSelect.value === 'Pending'),
+                moveInDate: formattedDate,
+                moveOutDate: ''
+            });
+
+            nameInput.value = '';
+            dateInput.value = '';
+            render();
+        }
+
+        function importBulkClients() {
+            const textarea = document.getElementById('bulk-names');
+            const lines = textarea.value.split('\n');
+            for (let i = 0; i < lines.length; i++) {
+                const name = lines[i].trim();
+                if (name.length > 0) {
+                    residents.push({
+                        id: Date.now() + Math.random(),
+                        name: name,
+                        apt: null, room: null, bed: null,
+                        occupiesBothBeds: false, isPending: false, moveInDate: '', moveOutDate: ''
+                    });
+                }
+            }
+            textarea.value = '';
+            render();
+        }
+
+        function setMoveOut(id) {
+            const dateStr = prompt("Enter target Move-Out date (e.g. 08/24) or leave blank to clear:");
+            for(let i=0; i<residents.length; i++) {
+                if(residents[i].id === id) {
+                    residents[i].moveOutDate = dateStr ? dateStr.trim() : '';
+                    break;
+                }
+            }
+            render();
+        }
+
+        function updateAptName(aptId, newName) {
+            if(newName && newName.trim().length > 0) {
+                apartmentNames[aptId] = newName.trim();
+            }
+            render();
+        }
+
+        function render() {
+            // 1. Render Left Sidebar Intake Pool
+            const poolList = document.getElementById('unassigned-list');
+            poolList.innerHTML = '';
+            const unassigned = residents.filter(function(r) { return r.apt === null; });
+            
+            if (unassigned.length === 0) {
+                poolList.innerHTML = '<div style="color:#999; font-size:11px; text-align:center; padding:10px;">Intake queue completely empty.</div>';
+            } else {
+                for (let i = 0; i < unassigned.length; i++) {
+                    const res = unassigned[i];
+                    const div = document.createElement('div');
+                    div.className = 'pool-item';
+                    
+                    let labelDetails = res.name;
+                    if(res.isPending && res.moveInDate) {
+                        labelDetails += ' <span style="color:#d97706; font-size:10px; display:block;">⏳ Pending (' + res.moveInDate + ')</span>';
+                    }
+                    
+                    div.innerHTML = '<div>' + labelDetails + '</div>' +
+                                    '<button class="btn btn-move" onclick="startMove(' + res.id + ')">Place</button>';
+                    poolList.appendChild(div);
+                }
+            }
+
+            // 2. Compute Active Counts (Only active current counts towards total active bed occupancy metric)
+            let activeBeds = 0;
+            for (let i = 0; i < residents.length; i++) {
+                if (residents[i].apt !== null && !residents[i].isPending) {
+                    activeBeds += residents[i].occupiesBothBeds ? 2 : 1;
+                }
+            }
+            document.getElementById('total-count').innerText = activeBeds;
+
+            // 3. Render 12 Apartments Matrix
+            const matrix = document.getElementById('facility-matrix');
+            matrix.innerHTML = '';
+
+            for (let apt = 1; apt <= 12; apt++) {
+                const aptDiv = document.createElement('div');
+                aptDiv.className = 'apartment';
+                
+                let bodyHtml = '';
+                const rooms = ['A', 'B'];
+                
+                for (let rIdx = 0; rIdx < rooms.length; rIdx++) {
+                    const room = rooms[rIdx];
+                    bodyHtml += '<div class="bedroom"><div class="room-title">Bedroom ' + room + '</div>';
+                    
+                    let singleRoomOccupant = residents.find(r => r.apt === apt && r.room === room && r.occupiesBothBeds);
+
+                    if (singleRoomOccupant) {
+                        // Double Bed Private Lockout Layout block view rules
+                        let slotTypeClass = singleRoomOccupant.isPending ? "bed-slot pending-highlight" : "bed-slot double-booked";
+                        let dateStampText = singleRoomOccupant.isPending ? "⏳ Move-in: " + singleRoomOccupant.moveInDate : "Private Lockout Room";
+                        let outText = singleRoomOccupant.moveOutDate ? '<br><span class="pending-out-tag">🛑 Out: ' + singleRoomOccupant.moveOutDate + '</span>' : '';
+
+                        bodyHtml += '<div class="' + slotTypeClass + '" style="grid-column: span 2; min-height:110px; flex-direction:column; align-items:start; justify-content:space-between;">' +
+                                        '<div>' +
+                                            '<div style="font-size:9px; font-weight:bold; text-transform:uppercase; color:#666;">Beds 1 & 2</div>' +
+                                            '<div class="res-name" style="font-size:14px; margin-top:2px;">' + singleRoomOccupant.name + '</div>' +
+                                            '<div class="date-badge">' + dateStampText + '</div>' + outText +
+                                        '</div>' +
+                                        '<div style="width:100%; text-align:right; margin-top:5px;">' +
+                                            '<button class="btn" style="background:#4b5563; font-size:10px; padding:2px 6px;" onclick="setMoveOut(' + singleRoomOccupant.id + ')">Schedule Out</button> ' +
+                                            '<button class="btn btn-move" style="font-size:10px; padding:2px 6px;" onclick="startMove(' + singleRoomOccupant.id + ')">Move</button>' +
+                                            '<button class="btn btn-disc" style="font-size:10px; padding:2px 6px;" onclick="discharge(' + singleRoomOccupant.id + ')">X</button>' +
+                                        '</div>' +
+                                    '</div>';
+                    } else {
+                        // Regular Individual Bed Grid Render Processing logic
+                        for (let bed = 1; bed <= 2; bed++) {
+                            let occupant = residents.find(r => r.apt === apt && r.room === room && r.bed === bed);
+
+                            if (occupant) {
+                                let slotStyle = occupant.isPending ? "bed-slot occupied pending-highlight" : "bed-slot occupied";
+                                let flowBadge = occupant.isPending ? '<span class="date-badge" style="color:#b45309;">⏳ In: ' + occupant.moveInDate + '</span>' : '';
+                                let exitBadge = occupant.moveOutDate ? '<br><span class="pending-out-tag">🛑 Out: ' + occupant.moveOutDate + '</span>' : '';
+
+                                bodyHtml += '<div class="' + slotStyle + '">' +
+                                                '<div class="resident-card">' +
+                                                    '<div>' +
+                                                        '<div style="font-size:9px; color:#666; font-weight:bold;">BED ' + bed + '</div>' +
+                                                        '<div class="res-name">' + occupant.name + '</div>' +
+                                                        flowBadge + exitBadge +
+                                                    '</div>' +
+                                                    '<div style="display:flex; flex-direction:column; gap:2px; align-items:end;">' +
+                                                        '<button class="btn" style="font-size:9px; padding:2px 4px; background:#4b5563;" onclick="setMoveOut(' + occupant.id + ')">Schedule Out</button>' +
+                                                        '<div style="display:flex; gap:1px; margin-top:2px;">' +
+                                                            '<button class="btn btn-move" style="font-size:9px; padding:2px 4px;" onclick="startMove(' + occupant.id + ')">M</button>' +
+                                                            '<button class="btn btn-disc" style="font-size:9px; padding:2px 4px;" onclick="discharge(' + occupant.id + ')">X</button>' +
+                                                        '</div>' +
+                                                    '</div>' +
+                                                '</div>' +
+                                            '</div>';
+                            } else {
+                                if (activeMovingResident) {
+                                    // Evaluate layout state for lock calculations
+                                    let b1Empty = !residents.some(r => r.apt === apt && r.room === room && r.bed === 1);
+                                    let b2Empty = !residents.some(r => r.apt === apt && r.room === room && r.bed === 2);
+                                    
+                                    bodyHtml += '<div class="bed-slot target">' +
+                                                    '<div>' +
+                                                        '<div style="font-size:9px; color:#2563eb; font-weight:bold;">BED ' + bed + '</div>' +
+                                                        '<button class="btn btn-move" style="font-size:9px; padding:2px 4px; margin-top:2px;" onclick="completeMove(' + apt + ', \'' + room + '\', ' + bed + ', false)">Bed ' + bed + '</button> ';
+                                    if (b1Empty && b2Empty) {
+                                         bodyHtml += '<button class="btn" style="background:#047857; font-size:9px; padding:2px 4px; margin-top:2px;" onclick="completeMove(' + apt + ', \'' + room + '\', ' + bed + ', true)">Lock Room</button>';
+                                    }
+                                    bodyHtml += '</div></div>';
+                                } else {
+                                    // BOLD GREEN HIGHLIGHT FOR VACANT BEDS REQUESTED
+                                    bodyHtml += '<div class="bed-slot empty-highlight">' +
+                                                    '<div>' +
+                                                        '<div style="font-size:9px; color:#059669; font-weight:bold;">BED ' + bed + '</div>' +
+                                                        '<div style="font-size:12px; color:#059669; font-weight:bold;">✨ VACANT OPEN BED</div>' +
+                                                    '</div>' +
+                                                '</div>';
+                                }
+                            }
+                        }
+                    }
+                    bodyHtml += '</div>';
+                }
+
+                aptDiv.innerHTML = '<div class="apt-header">' +
+                                        '<input type="text" class="apt-rename-input" value="' + apartmentNames[apt] + '" onchange="updateAptName(' + apt + ', this.value)">' +
+                                   '</div>' +
+                                   '<div class="apt-body">' + bodyHtml + '</div>';
+                
+                matrix.appendChild(aptDiv);
+            }
+
+            // 4. Update Overlay View State Flag
+            document.getElementById('move-alert').style.display = activeMovingResident ? 'block' : 'none';
+        }
+
+        function startMove(id) {
+            activeMovingResident = residents.find(r => r.id === id);
+            render();
+        }
+
+        function cancelMove() {
+            activeMovingResident = null;
+            render();
+        }
+
+        function completeMove(apt, room, bed, occupiesBothBeds) {
+            if (!activeMovingResident) return;
+            activeMovingResident.apt = apt;
+            activeMovingResident.room = room;
+            activeMovingResident.bed = occupiesBothBeds ? null : bed;
+            activeMovingResident.occupiesBothBeds = occupiesBothBeds;
+            activeMovingResident = null;
+            render();
+        }
+
+        function discharge(id) {
+            residents = residents.filter(function(r) { return r.id !== id; });
+            render();
+        }
+
+        render();
+    </script>
+</body>
+</html>
